@@ -1,101 +1,162 @@
-## npm-boilderplate
+# contextual-trim
 
-node.js 프로젝트 및 npm 패키지 생성을 위한 템플릿 레포지터리
+String manipulation utilities that preserve position and context information.
 
-## 템플릿 구성 사항
+## Installation
 
-- typescript
-    - `@` 별칭
-- jest 단위테스트 프레임워크
-- rollup 번들러
-    - CommonJS/ESM 대응
-- 미리 작성된 .npmignore
-
-각 사항에 자세한 내용은 아래에 있습니다
-
-## 템플릿 적용 후 수정사항
-
-### package.json 수정
-
-```json
-"name": "YOUR_PACKAGE_NAME"
+```bash
+npm install contextual-trim
 ```
 
-`package.json`에서 name을 자기 프로젝트 명으로 변경해야 합니다
+## Features
 
-### rollup.config.js (선택)
+- **Context-aware trimming**: Remove whitespace while tracking what was removed and where
+- **Position tracking**: Know the exact position of processed strings in the original text
+- **Chainable operations**: All functions accept both strings and `StringResult` objects
+- **TypeScript support**: Full type definitions included
 
-```js
-output: [
-    {
-        file: 'dist/bundle.cjs',
-        format: 'cjs',
-        sourcemap: false,
-    },
-    {
-        file: 'dist/bundle.mjs',
-        format: 'es',
-        sourcemap: false,
-    },
-],
+## Usage
+
+### Basic Trimming
+
+```typescript
+import { cTrim, cTrimLeft, cTrimRight } from 'contextual-trim';
+
+// Trim both ends
+const result = cTrim('  hello world  ');
+console.log(result);
+// {
+//   value: 'hello world',
+//   left: '  ',
+//   right: '  ',
+//   position: 2
+// }
+
+// Trim left only
+const leftResult = cTrimLeft('  hello world  ');
+console.log(leftResult);
+// {
+//   value: 'hello world  ',
+//   left: '  ',
+//   right: '',
+//   position: 2
+// }
+
+// Trim right only
+const rightResult = cTrimRight('  hello world  ');
+console.log(rightResult);
+// {
+//   value: '  hello world',
+//   left: '',
+//   right: '  ',
+//   position: 0
+// }
 ```
 
-번들링한 js파일을 대상으로 디버깅이 필요할 경우 편의성을 위해 `sourcemap`을 true 로 변경
+### String Splitting with Context
 
-유닛테스트 시에는 ts 파일을 통해 테스트하므로 기본적으로 비활성화 되어있습니다
+```typescript
+import { cSplit } from 'contextual-trim';
 
-라이브러리 배포 시 비활성화 하는것을 권장합니다
-
-```js
-plugins: [
-    resolve(),
-    commonjs(),
-    json(),
-    typescript({ tsconfig: './tsconfig.json' }),
-    terser(),
-],
+const parts = cSplit('apple,banana,cherry', ',');
+console.log(parts);
+// [
+//   { value: 'apple', position: 0, left: '', right: ',banana,cherry' },
+//   { value: 'banana', position: 6, left: 'apple,', right: ',cherry' },
+//   { value: 'cherry', position: 13, left: 'apple,banana,', right: '' }
+// ]
 ```
 
-`terser()`는 최종 js 코드을 압축하는 플러그인으로 디버깅 시 필요하다면 일시적으로 주석 처리하거나 제거할 수 있습니다
+### Chaining Operations
 
-라이브러리 배포 시 다시 활성화 하는것을 권장합니다
+All functions accept `StringResult` objects, allowing you to chain operations while maintaining accurate position tracking:
 
-## 구성 사항 세부
+```typescript
+import { cTrim, cSplit } from 'contextual-trim';
 
-### @ 별칭
+// Chain trim and split operations
+const text = '  apple, banana, cherry  ';
+const trimmed = cTrim(text);
+const parts = cSplit(trimmed, ',');
 
-```ts
-// 별칭 미사용
-import idea from '../../../featrues/idea'
+console.log(parts);
+// Each part maintains position relative to the original text
+// [
+//   { value: 'apple', position: 2, left: '  ', right: ', banana, cherry  ' },
+//   { value: ' banana', position: 8, left: '  apple,', right: ', cherry  ' },
+//   { value: ' cherry', position: 16, left: '  apple, banana,', right: '  ' }
+// ]
 
-// 별칭 사용
-import idea from '@/featrues/idea'
+// Further process each part
+const cleanParts = parts.map(part => cTrim(part));
+console.log(cleanParts);
+// [
+//   { value: 'apple', position: 2, left: '  ', right: ', banana, cherry  ' },
+//   { value: 'banana', position: 9, left: '  apple, ', right: ', cherry  ' },
+//   { value: 'cherry', position: 17, left: '  apple, banana, ', right: '  ' }
+// ]
 ```
 
-임포트 시 `@` 별칭을 통패 프로젝트 기준의 경로로 접근할 수 있습니다
+## API Reference
 
-별칭 추가 시 다음을 수정해야 합니다
-- `tsconfig.json` : "compilerOptions.paths" 에 별칭 추가
-- `rollup.config.js` : `dts()` 내의 옵션에서 `tsconfig.json`에서 한 것과 동일하게 변경
-- `jest.config.ts` : "moduleNameMapper" 에 별칭 추가
+### Types
 
-### jest 단위테스트 프레임워크
+#### `StringResult`
 
-```ts
-// example.test.ts
-
-describe('testsuite', ()=>{
-    test('test 1', ()=>{
-        expect(1 + 2).toBe(3);
-    });
-});
+```typescript
+interface StringResult {
+  value: string;      // The processed string value
+  left: string;       // Text that was to the left (removed or context)
+  right: string;      // Text that was to the right (removed or context)
+  position: number;   // Position in the original string
+}
 ```
 
-테스트 코드를 작성하고 `yarn test` 를 통해 단위 테스트를 수행할 수 있습니다
+### Functions
 
-### CommonJS/ESM 대응
+#### `cTrim(text: string | StringResult): StringResult`
 
-`cjs`, `mjs`로 각각 번들링해 두 모듈 시스템이 모두 호환됩니다
+Removes whitespace from both ends of a string.
 
-`d.ts` 도 함께 내보내게 됩니다
- 
+**Parameters:**
+- `text`: The string or StringResult to trim
+
+**Returns:** StringResult with trimmed value and context information
+
+---
+
+#### `cTrimLeft(text: string | StringResult): StringResult`
+
+Removes whitespace from the left end of a string.
+
+**Parameters:**
+- `text`: The string or StringResult to trim
+
+**Returns:** StringResult with left-trimmed value and context information
+
+---
+
+#### `cTrimRight(text: string | StringResult): StringResult`
+
+Removes whitespace from the right end of a string.
+
+**Parameters:**
+- `text`: The string or StringResult to trim
+
+**Returns:** StringResult with right-trimmed value and context information
+
+---
+
+#### `cSplit(text: string | StringResult, delimiter: string): StringResult[]`
+
+Splits a string by delimiter while tracking positions and context.
+
+**Parameters:**
+- `text`: The string or StringResult to split
+- `delimiter`: The delimiter to split by
+
+**Returns:** Array of StringResult objects, one for each split part
+
+## License
+
+MIT

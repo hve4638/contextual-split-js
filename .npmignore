@@ -9,3 +9,4 @@ rollup.config.js
 jest.config.ts
 
 *.tgz
+CLAUDE.md
